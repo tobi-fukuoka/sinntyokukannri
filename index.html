@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>東美 作業管理</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="作業管理">
+<meta name="theme-color" content="#2e4a46">
+<style>
+:root{--main:#2e4a46;--main2:#e7efed;--line:#d5dcda;--red:#c0392b;--orange:#d9822b;--bg:#f6f7f6}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;background:var(--bg);color:#222;font-size:16px;-webkit-text-size-adjust:100%}
+header{background:var(--main);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;position:sticky;top:0;z-index:10}
+header h1{font-size:17px;margin:0 0 8px;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:0 0 auto;border:0;background:transparent;color:#cfe0dc;padding:10px 14px;font-size:15px;border-radius:8px 8px 0 0;cursor:pointer}
+nav button.on{background:var(--bg);color:var(--main);font-weight:700}
+nav .cnt{display:inline-block;min-width:1.6em;margin-left:4px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.2);font-size:12px}
+nav button.on .cnt{background:var(--main2)}
+main{padding:12px;max-width:1100px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar .sp{flex:1}
+button.b{border:1px solid var(--main);background:#fff;color:var(--main);padding:9px 14px;border-radius:8px;font-size:15px;cursor:pointer}
+button.b.p{background:var(--main);color:#fff}
+button.b.d{border-color:var(--red);color:var(--red)}
+.seg{display:inline-flex;border:1px solid var(--main);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--main);padding:9px 12px;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--main);color:#fff}
+table.list{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+table.list th{background:var(--main2);color:var(--main);font-size:13px;text-align:left;padding:8px 6px;white-space:nowrap}
+table.list td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
+table.list tr.row{cursor:pointer}
+table.list tr.row:hover td{background:#fafcfb}
+td.ck,th.ck{width:44px;text-align:center}
+td.ck input{width:24px;height:24px;cursor:pointer}
+td.pr,th.pr{width:58px;text-align:center}
+td.pr input{width:46px;font-size:16px;text-align:center;padding:5px 2px;border:1px solid var(--line);border-radius:6px}
+td.dt{white-space:nowrap;width:64px}
+td.nm{width:16%;font-weight:600}
+td.nt{color:#555;font-size:14px}
+.over{color:var(--red);font-weight:700}
+.soon{color:var(--orange);font-weight:700}
+.empty{padding:30px;text-align:center;color:#888;background:#fff;border-radius:10px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:var(--main2);color:var(--main);margin-right:4px;white-space:nowrap}
+.tag.done{background:#eee;color:#777}
+input[type=search],input[type=text],input[type=date],input[type=number],textarea,select{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit}
+input[type=search]{flex:1;min-width:180px}
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog form{padding:18px}
+dialog h2{margin:0 0 12px;font-size:18px;color:var(--main)}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f label{display:flex;flex-direction:column;font-size:13px;color:#555;gap:4px}
+.f .w{grid-column:1/-1}
+.f textarea{min-height:64px;resize:vertical}
+.acts{display:flex;gap:8px;margin-top:16px;align-items:center}
+.acts .sp{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:10px;display:none;gap:14px;align-items:center;z-index:50;font-size:15px}
+#toast button{background:none;border:0;color:#9fe3d4;font-size:15px;font-weight:700;cursor:pointer}
+.card{background:#fff;border-radius:10px;padding:14px 16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--main)}
+.card p{margin:6px 0;font-size:14px;color:#555}
+.warn{background:#fff4e5;border:1px solid #f3c98b;color:#7a4b00;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:14px}
+.hint{font-size:12px;color:#888;margin-top:6px}
+#print{display:none}
+@media (max-width:700px){
+  td.nt,th.nt{display:none}
+  td.nm{width:auto}
+}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  body{background:#fff}
+  header,main,dialog,#toast{display:none!important}
+  #print{display:block}
+  .pg{page-break-after:always;break-after:page}
+  .pg:last-child{page-break-after:auto;break-after:auto}
+  .ph{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:3px;margin-bottom:6px}
+  .ph h2{margin:0;font-size:16pt}
+  .ph span{font-size:9pt}
+  table.pt{width:100%;border-collapse:collapse;font-size:10pt;table-layout:fixed}
+  table.pt th{border:1px solid #000;background:#eee;padding:3px 4px;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table.pt td{border:1px solid #000;padding:4px;height:9mm;vertical-align:middle;word-break:break-all}
+  table.pt tr{page-break-inside:avoid;break-inside:avoid}
+  table.pt .c{text-align:center}
+  table.pt .box{display:inline-block;width:4.5mm;height:4.5mm;border:1px solid #000}
+  table.pt .ov{font-weight:700;text-decoration:underline}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>東美 作業管理</h1>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<div id="print"></div>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h2 id="dlgTitle">追加</h2>
+    <div class="f">
+      <label>区分
+        <select name="cat" id="fCat"></select>
+      </label>
+      <label>優先番号
+        <input type="number" name="prio" min="1" inputmode="numeric" placeholder="なし">
+      </label>
+      <label>受日
+        <input type="date" name="recv" required>
+      </label>
+      <label>期限
+        <input type="date" name="due">
+      </label>
+      <label class="w">氏名
+        <input type="text" name="name" required autocomplete="off">
+      </label>
+      <label class="w">内容
+        <input type="text" name="content" autocomplete="off" placeholder="ざっくりでOK（詳細は注文ノート・額装ノートへ）">
+      </label>
+      <label class="w">備考
+        <textarea name="note"></textarea>
+      </label>
+    </div>
+    <div class="acts">
+      <button type="button" class="b d" id="btnDel">削除</button>
+      <button type="button" class="b" id="btnUndone">未完了に戻す</button>
+      <span class="sp"></span>
+      <button type="button" class="b" id="btnCancel">やめる</button>
+      <button type="submit" class="b p" id="btnSave">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo">元に戻す</button></div>
+
+<script>
+'use strict';
+const CATS = [
+  {id:'frame',    label:'額装',             title:'額装 進捗一覧'},
+  {id:'canvas',   label:'キャンバス・水張り等', title:'キャンバス張り・水張り等 作業一覧'},
+  {id:'delivery', label:'商品配達',          title:'商品配達 一覧'},
+];
+const KEY = 'tobi-sagyou-v1';
+const SKEY = 'tobi-sagyou-settings-v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- データ ----------
+let items = [];
+let settings = {sort:'recv', blankRows:3, lastBackup:null, tab:'frame'};
+function load(){
+  try{ items = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ items = []; }
+  try{ Object.assign(settings, JSON.parse(localStorage.getItem(SKEY)) || {}); }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(items)); }
+  catch(e){ alert('保存に失敗しました。容量不足の可能性があります。バックアップを書き出してください。'); }
+}
+function saveSettings(){ try{ localStorage.setItem(SKEY, JSON.stringify(settings)); }catch(e){} }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const now = () => new Date().toISOString();
+
+// ---------- 日付 ----------
+function today(){ const d=new Date(); return ymd(d); }
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const WD = ['日','月','火','水','木','金','土'];
+function fmt(s, withWd){
+  if(!s) return '';
+  const [y,m,d] = s.slice(0,10).split('-').map(Number);
+  const dt = new Date(y,m-1,d);
+  let t = (y !== new Date().getFullYear() ? y+'/' : '') + m + '/' + d;
+  if(withWd) t += '(' + WD[dt.getDay()] + ')';
+  return t;
+}
+function daysLeft(s){
+  if(!s) return null;
+  const [y,m,d] = s.split('-').map(Number);
+  const t = new Date(); t.setHours(0,0,0,0);
+  return Math.round((new Date(y,m-1,d) - t) / 86400000);
+}
+function dueClass(it){
+  if(it.done || !it.due) return '';
+  const n = daysLeft(it.due);
+  return n < 0 ? 'over' : n <= 3 ? 'soon' : '';
+}
+
+// ---------- 並び ----------
+function sorted(list, mode){
+  const a = list.slice();
+  if(mode === 'prio'){
+    a.sort((x,y) => (x.prio ?? 1e9) - (y.prio ?? 1e9) || (x.due || '9999') .localeCompare(y.due || '9999') || x.recv.localeCompare(y.recv) || x.createdAt.localeCompare(y.createdAt));
+  }else if(mode === 'due'){
+    a.sort((x,y) => (x.due || '9999').localeCompare(y.due || '9999') || (x.prio ?? 1e9) - (y.prio ?? 1e9) || x.recv.localeCompare(y.recv));
+  }else{
+    a.sort((x,y) => x.recv.localeCompare(y.recv) || x.createdAt.localeCompare(y.createdAt));
+  }
+  return a;
+}
+const activeOf = cat => items.filter(i => i.cat === cat && !i.done);
+
+// ---------- 画面 ----------
+function renderTabs(){
+  const tabs = CATS.map(c => `<button data-tab="${c.id}" class="${settings.tab===c.id?'on':''}">${c.label}<span class="cnt">${activeOf(c.id).length}</span></button>`).join('')
+    + `<button data-tab="search" class="${settings.tab==='search'?'on':''}">検索・履歴</button>`
+    + `<button data-tab="settings" class="${settings.tab==='settings'?'on':''}">設定</button>`;
+  $('#tabs').innerHTML = tabs;
+}
+function render(){
+  renderTabs();
+  if(settings.tab === 'search') return renderSearch();
+  if(settings.tab === 'settings') return renderSettings();
+  renderList(settings.tab);
+}
+
+function backupWarn(){
+  if(!items.length) return '';
+  const lb = settings.lastBackup;
+  const days = lb ? Math.floor((Date.now() - new Date(lb)) / 86400000) : null;
+  if(days === null || days >= 14){
+    return `<div class="warn">${days === null ? 'まだバックアップを取っていません。' : `前回のバックアップから${days}日たっています。`}「設定」からバックアップを書き出しておくと安心です。</div>`;
+  }
+  return '';
+}
+
+function renderList(cat){
+  const list = sorted(activeOf(cat), settings.sort);
+  const seg = [['recv','受日順'],['prio','優先順'],['due','期限順']].map(([k,l]) => `<button data-sort="${k}" class="${settings.sort===k?'on':''}">${l}</button>`).join('');
+  let h = backupWarn() + `<div class="bar">
+    <button class="b p" id="btnAdd">＋ 追加</button>
+    <div class="seg">${seg}</div>
+    <span class="sp"></span>
+    <button class="b" id="btnPrint">この一覧を印刷</button>
+    <button class="b" id="btnPrintAll">全部印刷</button>
+  </div>`;
+  if(!list.length){
+    h += `<div class="empty">未完了の作業はありません</div>`;
+  }else{
+    h += `<table class="list"><thead><tr><th class="ck">済</th><th class="pr">優先</th><th>受日</th><th>氏名</th><th>内容</th><th class="nt">備考</th><th>期限</th></tr></thead><tbody>`;
+    for(const it of list){
+      const dc = dueClass(it);
+      const n = daysLeft(it.due);
+      const dueLbl = it.due ? fmt(it.due, true) + (n < 0 ? `<br><small>${-n}日超過</small>` : n === 0 ? '<br><small>今日</small>' : '') : '';
+      h += `<tr class="row" data-id="${it.id}">
+        <td class="ck"><input type="checkbox" data-done="${it.id}" aria-label="完了"></td>
+        <td class="pr"><input type="number" min="1" inputmode="numeric" data-prio="${it.id}" value="${it.prio ?? ''}"></td>
+        <td class="dt">${fmt(it.recv)}</td>
+        <td class="nm">${esc(it.name)}</td>
+        <td>${esc(it.content)}</td>
+        <td class="nt">${esc(it.note).replace(/\n/g,'<br>')}</td>
+        <td class="dt ${dc}">${dueLbl}</td>
+      </tr>`;
+    }
+    h += `</tbody></table><p class="hint">行をタップで編集／チェックで完了（印刷から外れて履歴に残ります）／優先番号はその場で入力できます</p>`;
+  }
+  $('#main').innerHTML = h;
+}
+
+let q = {text:'', cat:'', state:'all'};
+function renderSearch(){
+  const catOpts = `<option value="">すべての区分</option>` + CATS.map(c => `<option value="${c.id}" ${q.cat===c.id?'selected':''}>${c.label}</option>`).join('');
+  const stOpts = [['all','すべて'],['active','未完了'],['done','完了（履歴）']].map(([k,l]) => `<option value="${k}" ${q.state===k?'selected':''}>${l}</option>`).join('');
+  $('#main').innerHTML = `<div class="bar">
+    <input type="search" id="qText" placeholder="氏名・内容・備考で検索" value="${esc(q.text)}">
+    <select id="qCat">${catOpts}</select>
+    <select id="qState">${stOpts}</select>
+  </div><div id="results"></div>`;
+  renderResults();
+}
+function renderResults(){
+  const words = q.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let r = items.filter(i =>
+    (!q.cat || i.cat === q.cat) &&
+    (q.state === 'all' || (q.state === 'done') === !!i.done) &&
+    words.every(w => (i.name + ' ' + i.content + ' ' + i.note).toLowerCase().includes(w))
+  );
+  r.sort((a,b) => (b.doneAt || b.updatedAt).localeCompare(a.doneAt || a.updatedAt));
+  const total = r.length;
+  r = r.slice(0, 300);
+  const catLbl = id => (CATS.find(c => c.id === id) || {}).label || id;
+  let h = `<p class="hint">${total}件${total > 300 ? '（新しい300件を表示）' : ''}</p>`;
+  if(!total){ h += `<div class="empty">該当なし</div>`; }
+  else{
+    h += `<table class="list"><thead><tr><th>区分</th><th>受日</th><th>氏名</th><th>内容</th><th class="nt">備考</th><th>期限</th><th>完了日</th></tr></thead><tbody>`;
+    for(const it of r){
+      h += `<tr class="row" data-id="${it.id}">
+        <td><span class="tag ${it.done?'done':''}">${catLbl(it.cat)}</span></td>
+        <td class="dt">${fmt(it.recv)}</td>
+        <td class="nm">${esc(it.name)}</td>
+        <td>${esc(it.content)}</td>
+        <td class="nt">${esc(it.note).replace(/\n/g,'<br>')}</td>
+        <td class="dt ${dueClass(it)}">${fmt(it.due)}</td>
+        <td class="dt">${it.done ? fmt(it.doneAt) : '<small>未完了</small>'}</td>
+      </tr>`;
+    }
+    h += `</tbody></table>`;
+  }
+  $('#results').innerHTML = h;
+}
+
+function renderSettings(){
+  const lb = settings.lastBackup ? new Date(settings.lastBackup).toLocaleString('ja-JP') : 'なし';
+  const doneN = items.filter(i => i.done).length;
+  $('#main').innerHTML = `
+  <div class="card"><h3>バックアップ</h3>
+    <p>データはこの端末の中だけに保存されています。端末の故障やデータ消去に備えて、ときどき書き出してGoogleドライブなどに保管してください。</p>
+    <p>前回のバックアップ：${lb}</p>
+    <div class="bar"><button class="b p" id="btnExport">バックアップを書き出す</button>
+    <button class="b" id="btnImport">バックアップから読み込む</button>
+    <input type="file" id="fileImport" accept=".json,application/json" hidden></div>
+  </div>
+  <div class="card"><h3>CSV書き出し</h3>
+    <p>すべてのデータ（完了分も含む）をCSVで書き出します。エクセルで開けます。</p>
+    <button class="b" id="btnCsv">CSVを書き出す</button>
+  </div>
+  <div class="card"><h3>印刷設定</h3>
+    <p>一覧の下に手書き用の空行を <input type="number" id="blankRows" min="0" max="30" value="${settings.blankRows}" style="width:70px"> 行入れる</p>
+  </div>
+  <div class="card"><h3>データ件数</h3>
+    <p>${CATS.map(c => `${c.label}：未完了 ${activeOf(c.id).length}件`).join('　')}</p>
+    <p>完了（履歴）：${doneN}件</p>
+  </div>`;
+}
+
+// ---------- 印刷 ----------
+function buildPrintPage(cat){
+  const c = CATS.find(x => x.id === cat);
+  const list = sorted(activeOf(cat), settings.sort);
+  const sortLbl = {recv:'受日順', prio:'優先順', due:'期限順'}[settings.sort];
+  const d = new Date();
+  let h = `<div class="pg"><div class="ph"><h2>${c.title}</h2><span>${sortLbl}　${list.length}件　印刷：${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span></div>
+  <table class="pt"><colgroup><col style="width:8mm"><col style="width:11mm"><col style="width:16mm"><col style="width:32mm"><col><col style="width:42mm"><col style="width:19mm"></colgroup>
+  <thead><tr><th>済</th><th>優先</th><th>受日</th><th>氏名</th><th>内容</th><th>備考</th><th>期限</th></tr></thead><tbody>`;
+  for(const it of list){
+    const ov = it.due && daysLeft(it.due) < 0;
+    h += `<tr><td class="c"><span class="box"></span></td><td class="c">${it.prio ?? ''}</td><td class="c">${fmt(it.recv)}</td><td>${esc(it.name)}</td><td>${esc(it.content)}</td><td>${esc(it.note).replace(/\n/g,'<br>')}</td><td class="c ${ov?'ov':''}">${fmt(it.due, true)}</td></tr>`;
+  }
+  for(let i = 0; i < (settings.blankRows || 0); i++){
+    h += `<tr><td class="c"><span class="box"></span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+  }
+  return h + `</tbody></table></div>`;
+}
+function doPrint(cats){
+  $('#print').innerHTML = cats.map(buildPrintPage).join('');
+  setTimeout(() => window.print(), 50);
+}
+
+// ---------- 編集ダイアログ ----------
+let editing = null;
+$('#fCat').innerHTML = CATS.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+function openEdit(id){
+  const f = $('#frm');
+  editing = id ? items.find(i => i.id === id) : null;
+  const it = editing || {cat: CATS.some(c => c.id === settings.tab) ? settings.tab : 'frame', recv: today(), due:'', name:'', content:'', note:'', prio:null};
+  $('#dlgTitle').textContent = editing ? (editing.done ? '編集（完了済み）' : '編集') : '追加';
+  f.cat.value = it.cat; f.recv.value = it.recv; f.due.value = it.due || '';
+  f.name.value = it.name; f.content.value = it.content; f.note.value = it.note; f.prio.value = it.prio ?? '';
+  $('#btnDel').style.display = editing ? '' : 'none';
+  $('#btnUndone').style.display = editing && editing.done ? '' : 'none';
+  $('#dlg').showModal();
+  if(!editing) setTimeout(() => f.name.focus(), 50);
+}
+$('#frm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  const data = {
+    cat: f.cat.value, recv: f.recv.value || today(), due: f.due.value,
+    name: f.name.value.trim(), content: f.content.value.trim(), note: f.note.value.trim(),
+    prio: f.prio.value === '' ? null : Number(f.prio.value),
+  };
+  if(!data.name){ f.name.focus(); return; }
+  if(editing){ Object.assign(editing, data, {updatedAt: now()}); }
+  else{ items.push(Object.assign({id: uid(), done:false, doneAt:null, createdAt: now(), updatedAt: now()}, data)); }
+  save(); $('#dlg').close(); render();
+});
+$('#btnCancel').onclick = () => $('#dlg').close();
+$('#btnDel').onclick = () => {
+  if(!editing || !confirm(`「${editing.name}」を削除します。履歴にも残りません。よろしいですか？`)) return;
+  items = items.filter(i => i !== editing);
+  save(); $('#dlg').close(); render();
+};
+$('#btnUndone').onclick = () => {
+  if(!editing) return;
+  editing.done = false; editing.doneAt = null; editing.updatedAt = now();
+  save(); $('#dlg').close(); render();
+};
+
+// ---------- 完了・元に戻す ----------
+let toastTimer, undoFn;
+function toast(msg, undo){
+  $('#toastMsg').textContent = msg;
+  undoFn = undo;
+  $('#toastUndo').style.display = undo ? '' : 'none';
+  $('#toast').style.display = 'flex';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').style.display = 'none', 6000);
+}
+$('#toastUndo').onclick = () => { if(undoFn) undoFn(); $('#toast').style.display = 'none'; };
+
+function setDone(id){
+  const it = items.find(i => i.id === id); if(!it) return;
+  it.done = true; it.doneAt = now(); it.updatedAt = now();
+  save(); render();
+  toast(`「${it.name}」を完了にしました`, () => { it.done = false; it.doneAt = null; save(); render(); });
+}
+
+// ---------- イベント ----------
+document.addEventListener('click', e => {
+  const t = e.target;
+  const tab = t.closest('[data-tab]');
+  if(tab){ settings.tab = tab.dataset.tab; saveSettings(); render(); window.scrollTo(0,0); return; }
+  const s = t.closest('[data-sort]');
+  if(s){ settings.sort = s.dataset.sort; saveSettings(); render(); return; }
+  if(t.matches('[data-done]')){ e.stopPropagation(); if(t.checked) setDone(t.dataset.done); return; }
+  if(t.matches('[data-prio]')) return;
+  if(t.id === 'btnAdd') return openEdit(null);
+  if(t.id === 'btnPrint') return doPrint([settings.tab]);
+  if(t.id === 'btnPrintAll') return doPrint(CATS.map(c => c.id));
+  if(t.id === 'btnExport') return exportJson();
+  if(t.id === 'btnImport') return $('#fileImport').click();
+  if(t.id === 'btnCsv') return exportCsv();
+  const row = t.closest('tr.row');
+  if(row) return openEdit(row.dataset.id);
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.matches('[data-prio]')){
+    const it = items.find(i => i.id === t.dataset.prio);
+    if(it){ it.prio = t.value === '' ? null : Number(t.value); it.updatedAt = now(); save(); if(settings.sort === 'prio') render(); }
+  }
+  if(t.id === 'qCat'){ q.cat = t.value; renderResults(); }
+  if(t.id === 'qState'){ q.state = t.value; renderResults(); }
+  if(t.id === 'blankRows'){ settings.blankRows = Math.max(0, Math.min(30, Number(t.value) || 0)); saveSettings(); }
+  if(t.id === 'fileImport' && t.files[0]) importJson(t.files[0]);
+});
+document.addEventListener('input', e => {
+  if(e.target.id === 'qText'){ q.text = e.target.value; renderResults(); }
+});
+document.addEventListener('keydown', e => {
+  if(e.target.matches && e.target.matches('[data-prio]') && e.key === 'Enter') e.target.blur();
+});
+
+// ---------- バックアップ ----------
+function download(name, text, type){
+  const blob = new Blob([text], {type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const stamp = () => { const d = new Date(); return ymd(d).replace(/-/g,'') + '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0'); };
+function exportJson(){
+  download(`作業管理_バックアップ_${stamp()}.json`, JSON.stringify({app:'tobi-sagyou', version:1, exportedAt: now(), items}, null, 1), 'application/json');
+  settings.lastBackup = now(); saveSettings(); render();
+}
+function importJson(file){
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const d = JSON.parse(r.result);
+      const list = Array.isArray(d) ? d : d.items;
+      if(!Array.isArray(list)) throw 0;
+      if(!confirm(`バックアップの${list.length}件を読み込みます。\n同じデータは新しい方で上書きし、それ以外は追加します。よろしいですか？`)) return;
+      const map = new Map(items.map(i => [i.id, i]));
+      for(const it of list){
+        if(!it || !it.id || !it.cat) continue;
+        const cur = map.get(it.id);
+        if(!cur || (it.updatedAt || '') > (cur.updatedAt || '')) map.set(it.id, it);
+      }
+      items = [...map.values()];
+      save(); render(); toast('読み込みました');
+    }catch(e){ alert('このファイルは読み込めませんでした。'); }
+    $('#fileImport').value = '';
+  };
+  r.readAsText(file);
+}
+function exportCsv(){
+  const head = ['区分','状態','優先番号','受日','氏名','内容','備考','期限','完了日'];
+  const catLbl = id => (CATS.find(c => c.id === id) || {}).label || id;
+  const rows = sorted(items, 'recv').map(i => [catLbl(i.cat), i.done?'完了':'未完了', i.prio ?? '', i.recv, i.name, i.content, i.note, i.due, i.doneAt ? i.doneAt.slice(0,10) : '']);
+  const csv = [head, ...rows].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')).join('\r\n');
+  download(`作業管理_${stamp()}.csv`, '﻿' + csv, 'text/csv');
+}
+
+// ---------- 起動 ----------
+load();
+if(!['frame','canvas','delivery','search','settings'].includes(settings.tab)) settings.tab = 'frame';
+render();
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
