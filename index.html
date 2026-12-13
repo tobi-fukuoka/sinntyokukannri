@@ -342,9 +342,148 @@ function buildPrintPage(cat){
   }
   return h + `</tbody></table></div>`;
 }
+// iPad/iPhone はホーム画面アプリから window.print() が効かないため PDF を作って共有メニューへ
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function doPrint(cats){
+  if(IS_IOS) return sharePdf(cats);
   $('#print').innerHTML = cats.map(buildPrintPage).join('');
   setTimeout(() => window.print(), 50);
+}
+
+// ---------- PDF作成（A4縦・画像を貼り込む方式） ----------
+const PX = 6; // 1mm あたりのピクセル数（約150dpi）
+function wrapText(ctx, text, maxW){
+  const out = [];
+  for(const para of String(text ?? '').split('\n')){
+    let line = '';
+    for(const ch of para){
+      if(ctx.measureText(line + ch).width > maxW && line){ out.push(line); line = ch; }
+      else line += ch;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function renderPdfPages(cats){
+  const W = 210 * PX, H = 297 * PX, M = 10 * PX;
+  const FONT = '-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
+  const colsMm = [8, 11, 16, 32, 0, 42, 19];
+  colsMm[4] = 190 - colsMm.reduce((a,b) => a + b, 0);
+  const cols = colsMm.map(v => v * PX);
+  const heads = ['済','優先','受日','氏名','内容','備考','期限'];
+  const center = [true, true, true, false, false, false, true];
+  const fs = 3.6 * PX, lh = fs * 1.35, pad = 1.3 * PX, minH = 9 * PX, headH = 6.5 * PX;
+  const d = new Date();
+  const printed = `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const sortLbl = {recv:'受日順', prio:'優先順', due:'期限順'}[settings.sort];
+  const pages = [];
+  for(const cat of cats){
+    const c = CATS.find(x => x.id === cat);
+    const list = sorted(activeOf(cat), settings.sort);
+    const rows = list.map(it => ({cells:['', it.prio ?? '', fmt(it.recv), it.name, it.content, it.note, fmt(it.due, true)], over: it.due && daysLeft(it.due) < 0}));
+    for(let i = 0; i < (settings.blankRows || 0); i++) rows.push({cells:['','','','','','',''], over:false});
+    let ctx, y, canvas;
+    const newPage = () => {
+      canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+      ctx.font = `bold ${5.6*PX}px ${FONT}`; ctx.fillText(c.title, M, M + 5.6*PX);
+      ctx.font = `${3*PX}px ${FONT}`; ctx.textAlign = 'right';
+      ctx.fillText(`${sortLbl}　${list.length}件　印刷：${printed}${pages.length && pages[pages.length-1].cat === cat ? '（続き）' : ''}`, W - M, M + 5.6*PX);
+      ctx.textAlign = 'left';
+      ctx.fillRect(M, M + 7.2*PX, W - 2*M, 0.6*PX);
+      y = M + 10*PX;
+      // 見出し行
+      ctx.fillStyle = '#e6e6e6'; ctx.fillRect(M, y, W - 2*M, headH); ctx.fillStyle = '#000';
+      ctx.font = `bold ${3.2*PX}px ${FONT}`; ctx.textAlign = 'center';
+      let x = M;
+      cols.forEach((w, i) => { ctx.fillText(heads[i], x + w/2, y + headH/2 + 1.1*PX); x += w; });
+      ctx.textAlign = 'left';
+      drawGrid(y, headH);
+      y += headH;
+      pages.push({cat, canvas});
+    };
+    const drawGrid = (top, h) => {
+      ctx.lineWidth = 0.25 * PX; ctx.strokeStyle = '#000';
+      ctx.strokeRect(M, top, W - 2*M, h);
+      let x = M;
+      for(let i = 0; i < cols.length - 1; i++){ x += cols[i]; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + h); ctx.stroke(); }
+    };
+    newPage();
+    for(const r of rows){
+      ctx.font = `${fs}px ${FONT}`;
+      const lines = r.cells.map((v, i) => i === 0 ? [] : wrapText(ctx, v, cols[i] - pad*2));
+      const h = Math.max(minH, Math.max(...lines.map(l => l.length)) * lh + pad*2);
+      if(y + h > H - M){ newPage(); ctx.font = `${fs}px ${FONT}`; }
+      drawGrid(y, h);
+      let x = M;
+      // チェック欄の四角
+      const bs = 4.5 * PX;
+      ctx.lineWidth = 0.3 * PX; ctx.strokeRect(x + (cols[0]-bs)/2, y + (h-bs)/2, bs, bs);
+      lines.forEach((ls, i) => {
+        if(i > 0){
+          const isDue = i === 6 && r.over;
+          ctx.font = `${isDue ? 'bold ' : ''}${fs}px ${FONT}`;
+          const tops = y + (h - ls.length * lh) / 2;
+          ls.forEach((t, k) => {
+            const ty = tops + k*lh + fs;
+            if(center[i]){ ctx.textAlign = 'center'; ctx.fillText(t, x + cols[i]/2, ty); ctx.textAlign = 'left'; }
+            else ctx.fillText(t, x + pad, ty);
+            if(isDue){ const tw = ctx.measureText(t).width; ctx.fillRect(x + cols[i]/2 - tw/2, ty + 0.6*PX, tw, 0.25*PX); }
+          });
+        }
+        x += cols[i];
+      });
+      y += h;
+    }
+  }
+  return pages.map(p => p.canvas);
+}
+function makePdf(canvases){
+  const enc = new TextEncoder();
+  const parts = []; const offs = []; let len = 0;
+  const push = b => { if(typeof b === 'string') b = enc.encode(b); parts.push(b); len += b.length; };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const n = canvases.length;
+  // 1:Catalog 2:Pages 以降 page毎に [Page, Contents, Image]
+  const pageIds = canvases.map((_, i) => 3 + i*3);
+  const obj = (id, body) => { offs[id] = len; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map(i => i + ' 0 R').join(' ')}] /Count ${n} >>`));
+  canvases.forEach((cv, i) => {
+    const pid = pageIds[i], cid = pid + 1, iid = pid + 2;
+    const b64 = cv.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(b64); const img = new Uint8Array(bin.length);
+    for(let k = 0; k < bin.length; k++) img[k] = bin.charCodeAt(k);
+    const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(pid, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+    obj(cid, () => { push(`<< /Length ${content.length} >>\nstream\n`); push(content); push('\nendstream'); });
+    obj(iid, () => { push(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); push(img); push('\nendstream'); });
+  });
+  const total = 3 + n*3;
+  const xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+async function sharePdf(cats){
+  const label = cats.length > 1 ? '全部' : CATS.find(c => c.id === cats[0]).label;
+  const name = `作業一覧_${label.replace(/[・\s]/g,'')}_${stamp()}.pdf`;
+  let blob;
+  try{ blob = makePdf(renderPdfPages(cats)); }
+  catch(e){ alert('PDFの作成に失敗しました：' + e.message); return; }
+  const file = new File([blob], name, {type:'application/pdf'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title: name}); return; }
+    catch(e){ if(e.name === 'AbortError') return; }
+  }
+  // 共有できない場合はPDFを開く
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 // ---------- 編集ダイアログ ----------
